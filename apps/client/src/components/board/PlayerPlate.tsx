@@ -1,5 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import type { GamePlayer } from '../../store/gameStore';
+import type { ShownReaction } from '../../hooks/useReactions';
 import { COLOR_HEX, shade } from './colors';
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
   clockOffset: number;
   turnSeconds: number;
   dark: boolean;
+  reaction?: ShownReaction;
 }
 
 export const PlayerPlate = memo(function PlayerPlate({
@@ -20,6 +22,7 @@ export const PlayerPlate = memo(function PlayerPlate({
   clockOffset,
   turnSeconds,
   dark,
+  reaction,
 }: Props) {
   const [frac, setFrac] = useState(1);
 
@@ -44,7 +47,7 @@ export const PlayerPlate = memo(function PlayerPlate({
 
   return (
     <div
-      className="clay flex items-center gap-2 px-3 py-2"
+      className="clay relative flex items-center gap-2 px-3 py-2"
       style={{
         background: dark ? '#3c3959' : '#f4ede3',
         outline: isCurrent ? `3px solid ${hex}` : 'none',
@@ -106,6 +109,15 @@ export const PlayerPlate = memo(function PlayerPlate({
             : `${home}/4 home${player.isBot ? ' · 🤖' : ''}${!player.connected && !player.isBot ? ' · ⚠︎ offline' : ''}`}
         </div>
       </div>
+      {reaction && (
+        <span
+          key={reaction.id}
+          className="pointer-events-none absolute -top-3 right-1 z-10 text-4xl"
+          style={{ animation: 'reaction-pop 2.2s ease forwards' }}
+        >
+          {reaction.emoji}
+        </span>
+      )}
     </div>
   );
 });

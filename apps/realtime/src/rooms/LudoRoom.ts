@@ -13,8 +13,14 @@ import {
 } from '@ludo/engine';
 import type { DiceRoller, GameState, Move, PlayerColor } from '@ludo/engine';
 import { serializeGame } from '@ludo/engine';
-import { JOIN_ERROR, computeSettlement, generateJoinCode } from '@ludo/shared';
-import type { JoinOptions, MoveIntent, SetOptionsIntent, TimeIntent } from '@ludo/shared';
+import {
+  JOIN_ERROR,
+  REACTION_COOLDOWN_MS,
+  computeSettlement,
+  generateJoinCode,
+  isReaction,
+} from '@ludo/shared';
+import type { JoinOptions, MoveIntent, ReactIntent, SetOptionsIntent, TimeIntent } from '@ludo/shared';
 import {
   abandonMatch,
   awardCoins,
@@ -59,6 +65,7 @@ export class LudoRoom extends Room<{ state: LudoState; metadata: { joinCode: str
   private pendingMoves: Move[] = [];
   private rollsSinceSix: number[] = [];
   private capturesBySeat: number[] = [];
+  private lastReactionAt: number[] = []; // by seat, epoch ms
   private turnNonce = 0;
   private deviceTokens = new Map<string, string>(); // sessionId → deviceToken
   private nicknames = new Map<string, string>(); // sessionId → nickname as given at join
@@ -139,6 +146,17 @@ export class LudoRoom extends Room<{ state: LudoState; metadata: { joinCode: str
       this.state.players.forEach((p) => {
         p.acceptedBet = false;
       });
+    });
+
+    // Works on anyone's turn. Bad emojis and anything inside the cooldown are dropped silently.
+    this.onMessage('react', (client, msg: ReactIntent) => {
+      if (this.state.roomPhase !== 'playing') return;
+      const seat = this.seatOf(client.sessionId);
+      if (seat < 0 || !isReaction(msg?.emoji)) return;
+      const now = Date.now();
+      if (now - (this.lastReactionAt[seat] ?? 0) < REACTION_COOLDOWN_MS) return;
+      this.lastReactionAt[seat] = now;
+      this.broadcast('reaction', { seat, emoji: msg.emoji });
     });
 
     this.onMessage('time', (client, msg: TimeIntent) => {

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { REACTIONS } from '@ludo/shared';
 import { useConnection } from '../store/connectionStore';
 import { mySeat, useGame } from '../store/gameStore';
 import { useSettings } from '../store/settingsStore';
 import { clearReconnectToken } from '../lib/colyseus';
 import { useAnimationQueue } from '../hooks/useAnimationQueue';
+import { useReactions } from '../hooks/useReactions';
 import { BoardFrame } from '../components/board/BoardFrame';
 import { TokenLayer } from '../components/board/TokenLayer';
 import { Dice } from '../components/board/Dice';
@@ -17,6 +19,7 @@ export default function GameScreen() {
   const gameState = useGame();
   const settings = useSettings();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [reactionsOpen, setReactionsOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const { snap, legalTokens, clockOffset, shownDice, rolling, overrides, poofs } = gameState;
@@ -24,6 +27,7 @@ export default function GameScreen() {
   const dark = settings.theme === 'dark';
 
   useAnimationQueue(room);
+  const { shown: reactions, coolingDown, react } = useReactions(room);
 
   // Toast when someone has no legal move or throws a third six.
   useEffect(() => {
@@ -99,18 +103,18 @@ export default function GameScreen() {
     >
       <header className="mb-3 flex w-full items-center justify-between gap-3">
         <div
-          className="clay flex items-center gap-2.5 py-1.5 pl-2 pr-4"
+          className="clay flex min-w-0 items-center gap-2.5 py-1.5 pl-2 pr-4"
           style={{ background: dark ? '#3c3959' : '#f4ede3' }}
         >
           <div
-            className="h-8 w-8 rounded-xl transition-colors duration-300"
+            className="h-8 w-8 shrink-0 rounded-xl transition-colors duration-300"
             style={{
               background: accent,
               boxShadow: 'inset -3px -3px 5px rgba(0,0,0,.2), inset 3px 3px 5px rgba(255,255,255,.4)',
             }}
           />
           <span
-            className="whitespace-nowrap font-display text-base font-extrabold"
+            className="truncate font-display text-base font-extrabold"
             style={{ color: dark ? '#f3eefe' : '#4a4258' }}
           >
             {snap.roomPhase === 'ended'
@@ -120,14 +124,49 @@ export default function GameScreen() {
                 : `${current?.nickname ?? '…'}'s turn`}
           </span>
         </div>
-        <button
-          onClick={() => setSettingsOpen((o) => !o)}
-          className="clay h-12 w-12 cursor-pointer border-0 text-xl"
-          style={{ background: dark ? '#3c3959' : '#f4ede3' }}
-        >
-          ⚙️
-        </button>
+        <div className="flex shrink-0 gap-2">
+          <button
+            onClick={() => setReactionsOpen((o) => !o)}
+            aria-label="Send a reaction"
+            className="clay h-12 w-12 cursor-pointer border-0 text-xl"
+            style={{ background: dark ? '#3c3959' : '#f4ede3' }}
+          >
+            😀
+          </button>
+          <button
+            onClick={() => setSettingsOpen((o) => !o)}
+            className="clay h-12 w-12 cursor-pointer border-0 text-xl"
+            style={{ background: dark ? '#3c3959' : '#f4ede3' }}
+          >
+            ⚙️
+          </button>
+        </div>
       </header>
+
+      {reactionsOpen && (
+        <>
+          <div className="fixed inset-0 z-20" onClick={() => setReactionsOpen(false)} />
+          <div
+            className="clay absolute right-0 top-14 z-30 flex gap-1 p-2"
+            style={{ background: dark ? '#34314f' : '#fdf6ec' }}
+          >
+            {REACTIONS.map((emoji) => (
+              <button
+                key={emoji}
+                onClick={() => {
+                  react(emoji);
+                  setReactionsOpen(false);
+                }}
+                disabled={coolingDown}
+                aria-label={`React with ${emoji}`}
+                className="h-11 w-11 cursor-pointer rounded-xl border-0 bg-transparent text-2xl transition-transform hover:scale-125 disabled:cursor-default disabled:opacity-40"
+              >
+                {emoji}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
 
       {settingsOpen && (
         <>
@@ -200,6 +239,7 @@ export default function GameScreen() {
             clockOffset={clockOffset}
             turnSeconds={snap.turnSeconds}
             dark={dark}
+            reaction={reactions[i]}
           />
         ))}
       </div>

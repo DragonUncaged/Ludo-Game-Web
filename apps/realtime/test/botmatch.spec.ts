@@ -4,7 +4,8 @@ import { Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { Client } from '@colyseus/sdk';
 import type { Room } from '@colyseus/sdk';
-import { JOIN_ERROR } from '@ludo/shared';
+import { JOIN_ERROR, REACTION_COOLDOWN_MS } from '@ludo/shared';
+import type { ReactionEvent } from '@ludo/shared';
 
 let gameServer: Server;
 let port = 0;
@@ -39,6 +40,7 @@ function registerNoops(room: Room) {
     'playerFinished',
     'gameOver',
     'timeResult',
+    'reaction',
   ]) {
     room.onMessage(type, () => {});
   }
@@ -118,5 +120,53 @@ describe('LudoRoom', () => {
       connect().joinById(room.roomId, { nickname: 'Late', deviceToken: 'device-d' })
     ).rejects.toBeTruthy();
     await room.leave();
+  }, 20_000);
+
+  it('relays reactions to the room, dropping junk, spam and lobby ones', async () => {
+    const host = await connect().create('ludo', {
+      nickname: 'Host',
+      deviceToken: 'device-e',
+      create: { seats: 2, diceMode: 'fair', turnSeconds: 60 },
+    });
+    const guest = await connect().joinById(host.roomId, { nickname: 'Guest', deviceToken: 'device-f' });
+    registerNoops(host);
+    registerNoops(guest);
+
+    const seen: ReactionEvent[] = [];
+    host.onMessage<ReactionEvent>('reaction', (msg) => seen.push(msg));
+    // Messages arrive in order, so once this is answered everything sent before it was handled.
+    const flush = (room: Room) =>
+      new Promise<void>((resolve) => {
+        const off = room.onMessage('timeResult', () => {
+          off();
+          resolve();
+        });
+        room.send('time', { t0: 0 });
+      });
+
+    host.send('react', { emoji: '🔥' }); // still in the lobby
+    await flush(host);
+    expect(seen).toEqual([]);
+
+    host.send('startGame');
+    host.send('react', { emoji: 'not an emoji' });
+    host.send('react');
+    host.send('react', { emoji: '😂' });
+    host.send('react', { emoji: '👏' }); // inside the cooldown
+    await flush(host);
+    expect(seen).toEqual([{ seat: 0, emoji: '😂' }]);
+
+    // The cooldown is per player, so the guest isn't blocked by the host.
+    const fromGuest = new Promise((resolve) => host.onMessage('reaction', resolve));
+    guest.send('react', { emoji: '😮' });
+    expect(await fromGuest).toEqual({ seat: 1, emoji: '😮' });
+
+    await new Promise((r) => setTimeout(r, REACTION_COOLDOWN_MS + 50));
+    host.send('react', { emoji: '👏' });
+    await flush(host);
+    expect(seen.at(-1)).toEqual({ seat: 0, emoji: '👏' });
+    expect(seen).toHaveLength(3);
+
+    await Promise.all([host.leave(), guest.leave()]);
   }, 20_000);
 });
