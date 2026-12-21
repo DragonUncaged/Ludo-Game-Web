@@ -53,6 +53,9 @@ export const sfx = {
     blip(660, 0.12, { type: 'triangle', gain: 0.06 });
     blip(880, 0.16, { type: 'triangle', gain: 0.06, delay: 0.1 });
   },
+  react(): void {
+    blip(740, 0.1, { type: 'sine', gain: 0.04, slide: 300 });
+  },
   win(): void {
     [523, 659, 784, 1047, 784, 1047].forEach((f, i) =>
       blip(f, 0.18, { type: 'triangle', gain: 0.07, delay: i * 0.13 })

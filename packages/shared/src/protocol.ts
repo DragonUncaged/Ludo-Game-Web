@@ -1,5 +1,6 @@
 // Wire types shared by client and realtime server.
 // The synced Colyseus schema is defined server-side; these are the message payloads.
+import type { Reaction } from './reactions.js';
 
 export type DiceMode = 'fair' | 'dynamic';
 export type RoomPhase = 'waiting' | 'playing' | 'ended';
@@ -26,6 +27,9 @@ export interface SetOptionsIntent {
 }
 export interface TimeIntent {
   t0: number;
+}
+export interface ReactIntent {
+  emoji: Reaction;
 }
 
 // server → client
@@ -64,6 +68,10 @@ export interface TurnChangedEvent {
 export interface PlayerFinishedEvent {
   seat: number;
   rank: number;
+}
+export interface ReactionEvent {
+  seat: number;
+  emoji: Reaction;
 }
 export interface RankingEntry {
   seat: number;

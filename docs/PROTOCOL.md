@@ -48,6 +48,7 @@ already in the room (`JOIN_ERROR` in shared). Colyseus reserves 4000 to 4010 for
 | `setBetAmount` | `{ betAmount }`                       | Host, lobby. Resets everyone's acceptance |
 | `acceptBet`    |                                       | Any player, lobby                         |
 | `declineBet`   |                                       | Any player, lobby. Voids the wager        |
+| `react`        | `{ emoji }`                           | Any player, mid-game. 1.5 s cooldown      |
 | `time`         | `{ t0 }`                              | Anyone. Answered with `timeResult`        |
 
 ## Server to clients
@@ -58,6 +59,7 @@ already in the room (`JOIN_ERROR` in shared). Colyseus reserves 4000 to 4010 for
 | `diceRolled`     | `{ seq, seat, value, legalTokens, autoPass, forfeit, auto }`                |
 | `moveApplied`    | `{ seq, seat, tokenIndex, path, captures, finishedToken, extraRoll, auto }` |
 | `playerFinished` | `{ seat, rank }`                                                            |
+| `reaction`       | `{ seat, emoji }`, one of `REACTIONS` in shared                             |
 | `gameOver`       | `{ ranking: [{ seat, nickname, rank, captures, tokensHome }] }`             |
 | `error`          | `{ message }`, when the host's start is refused (bet not accepted, etc.)    |
 | `timeResult`     | `{ t0, server }`, only to the sender                                        |

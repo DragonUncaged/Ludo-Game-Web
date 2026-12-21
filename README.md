@@ -20,6 +20,7 @@ friends, and any empty seats are filled with bots when the host starts.
   slightly better shot at a six, clamped so P(6) never leaves 12–33%.
 - Coins: wager on a match, claim a daily bonus, spend them in the cosmetics shop, and climb the
   leaderboard.
+- Quick emoji reactions that pop up next to your name during a match.
 - Clay characters or flat 2D tokens, light and dark themes, synthesized sound effects.
 
 ## Stack
